@@ -408,11 +408,11 @@ pip install -e .
 pytest
 
 # Type checking
-mypy telegram_wordcloud/
+mypy lib/
 
 # Code formatting
-black telegram_wordcloud/
-isort telegram_wordcloud/
+black lib/ main.py
+isort lib/ main.py
 ```
 
 ## License

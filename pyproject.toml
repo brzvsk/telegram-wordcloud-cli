@@ -54,11 +54,11 @@ Repository = "https://github.com/nberezowsky/telegram-wordcloud-cli"
 Issues = "https://github.com/nberezowsky/telegram-wordcloud-cli/issues"
 
 [project.scripts]
-tg-wordcloud = "telegram_wordcloud.cli:main"
+tg-wordcloud = "lib.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["telegram_wordcloud*"]
+include = ["lib*"]
 
 [tool.black]
 line-length = 88
