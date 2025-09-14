@@ -16,8 +16,8 @@ from tqdm import tqdm
 
 logger = logging.getLogger(__name__)
 
-# File size threshold to decide between streaming and full loading (100MB)
-STREAMING_THRESHOLD = 100 * 1024 * 1024
+# File size threshold to decide between streaming and full loading (500MB - temporarily increased for testing)
+STREAMING_THRESHOLD = 500 * 1024 * 1024
 
 
 def get_file_size(file_path: Path) -> int:
