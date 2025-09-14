@@ -1,0 +1,37 @@
+# Sample exclude words file
+# Add one word per line (comments start with #)
+
+# Common chat words to exclude
+привет
+спасибо
+пожалуйста
+хорошо
+отлично
+понял
+понятно
+ладно
+окей
+ок
+да
+нет
+
+# Time-related words
+сегодня
+вчера
+завтра
+сейчас
+потом
+
+# Common filler words
+просто
+типа
+вообще
+короче
+блин
+
+# Expressions
+ахах
+хахах
+ehehhe
+haha
+lol
