@@ -185,9 +185,15 @@ def extract_tokens_from_text(text: str) -> List[str]:
 
 
 def process_text(
-    messages: Generator[Dict[str, Optional[str]], None, None],
+    messages: Generator[Dict, None, None],
     word_types: str = 'nouns',
-    exclude_words_file: Optional[Path] = None
+    exclude_words_file: Optional[Path] = None,
+    transcription_service=None,
+    export_base_dir: Optional[Path] = None,
+    language_hint: Optional[str] = None,
+    include_text: bool = True,
+    include_voice: bool = True,
+    include_video: bool = True
 ) -> Generator[str, None, None]:
     """
     Process message text and yield cleaned, normalized tokens.
@@ -196,11 +202,19 @@ def process_text(
         messages: Generator yielding message dictionaries
         word_types: Part-of-speech types to include (nouns, adjectives, verbs, all)
         exclude_words_file: Optional path to file with words to exclude
+        transcription_service: Optional transcription service for voice/video messages
+        export_base_dir: Base directory for resolving relative media file paths
+        language_hint: Language hint for transcription (e.g., 'ru', 'en')
+        include_text: Whether to include text messages
+        include_voice: Whether to include voice messages (requires transcription_service)
+        include_video: Whether to include video messages (requires transcription_service)
         
     Yields:
         Cleaned and normalized tokens
     """
     logger.info(f"Processing text with word types: {word_types}")
+    if transcription_service:
+        logger.info(f"Transcription enabled - voice: {include_voice}, video: {include_video}")
     
     # Initialize components
     morph = get_morph_analyzer()
@@ -210,16 +224,74 @@ def process_text(
     total_tokens = 0
     valid_tokens = 0
     processed_messages = 0
+    text_messages = 0
+    voice_messages = 0
+    video_messages = 0
+    transcription_failures = 0
     
-    # Collect all text first for progress tracking
+    # First pass: collect all text messages and identify media messages to transcribe
+    messages_list = list(messages)  # Convert generator to list to avoid consuming it
+    logger.info(f"Loaded {len(messages_list)} messages after filtering")
+    
     all_texts = []
-    for message in messages:
-        text = message.get('text', '')
-        if text and text.strip():
-            all_texts.append(text)
-        processed_messages += 1
+    media_to_transcribe = []
     
-    logger.info(f"Processing {len(all_texts)} messages with text")
+    for message in messages_list:
+        processed_messages += 1
+        
+        # Handle text messages
+        text = message.get('text', '')
+        if include_text and text and text.strip():
+            all_texts.append(text)
+            text_messages += 1
+        
+        # Collect media messages for transcription
+        media_info = message.get('media_info')
+        if media_info and transcription_service:
+            media_type = media_info.get('type')
+            
+            if (media_type == 'voice_message' and include_voice) or \
+               (media_type == 'video_message' and include_video):
+                
+                file_path = Path(media_info.get('file_path', ''))
+                media_to_transcribe.append((file_path, media_type))
+    
+    # Second pass: transcribe media files with progress bar
+    if media_to_transcribe:
+        logger.info(f"Transcribing {len(media_to_transcribe)} media files...")
+        
+        with tqdm(total=len(media_to_transcribe), desc="Transcribing media", unit="file") as pbar:
+            for file_path, media_type in media_to_transcribe:
+                try:
+                    transcription_result = transcription_service.transcribe(
+                        file_path, 
+                        base_dir=export_base_dir,
+                        language_hint=language_hint
+                    )
+                    
+                    if transcription_result and transcription_result.text.strip():
+                        all_texts.append(transcription_result.text)
+                        if media_type == 'voice_message':
+                            voice_messages += 1
+                        else:
+                            video_messages += 1
+                        logger.debug(f"Transcribed {media_type}: {file_path.name}")
+                    else:
+                        transcription_failures += 1
+                        logger.warning(f"Empty transcription for {file_path.name}")
+                        
+                except Exception as e:
+                    transcription_failures += 1
+                    logger.error(f"Transcription failed for {file_path.name}: {e}")
+                
+                pbar.update(1)
+    
+    logger.info(f"Processing {len(all_texts)} text segments from {processed_messages} messages")
+    logger.info(f"  - Text messages: {text_messages}")
+    logger.info(f"  - Voice messages: {voice_messages}")
+    logger.info(f"  - Video messages: {video_messages}")
+    if transcription_failures > 0:
+        logger.warning(f"  - Transcription failures: {transcription_failures}")
     
     with tqdm(total=len(all_texts), desc="Processing text", unit="msg") as pbar:
         for text in all_texts:
@@ -257,11 +329,12 @@ def process_text(
             
             pbar.update(1)
     
-    logger.info(f"Text processing completed: {valid_tokens}/{total_tokens} tokens kept from {processed_messages} messages")
+    logger.info(f"Text processing completed: {valid_tokens}/{total_tokens} tokens kept")
+    logger.info(f"  - From {text_messages} text messages, {voice_messages} voice messages, {video_messages} video messages")
 
 
 def analyze_text_stats(
-    messages: Generator[Dict[str, Optional[str]], None, None]
+    messages: Generator[Dict, None, None]
 ) -> Dict[str, int]:
     """
     Analyze basic text statistics without full processing.

@@ -12,9 +12,9 @@ logger = logging.getLogger(__name__)
 
 
 def filter_by_author(
-    messages: Generator[Dict[str, Optional[str]], None, None], 
+    messages: Generator[Dict, None, None], 
     author_names: str
-) -> Generator[Dict[str, Optional[str]], None, None]:
+) -> Generator[Dict, None, None]:
     """
     Filter messages by author name(s).
     
@@ -44,10 +44,10 @@ def filter_by_author(
 
 
 def filter_by_period(
-    messages: Generator[Dict[str, Optional[str]], None, None],
+    messages: Generator[Dict, None, None],
     start_date: datetime,
     end_date: datetime
-) -> Generator[Dict[str, Optional[str]], None, None]:
+) -> Generator[Dict, None, None]:
     """
     Filter messages by time period.
     
@@ -96,11 +96,11 @@ def filter_by_period(
 
 
 def filter_by_author_and_period(
-    messages: Generator[Dict[str, Optional[str]], None, None],
+    messages: Generator[Dict, None, None],
     author_names: Optional[str] = None,
     start_date: Optional[datetime] = None,
     end_date: Optional[datetime] = None
-) -> Generator[Dict[str, Optional[str]], None, None]:
+) -> Generator[Dict, None, None]:
     """
     Combined filter for author and time period.
     
@@ -167,11 +167,11 @@ def filter_by_author_and_period(
 
 
 def filter_messages(
-    messages: Generator[Dict[str, Optional[str]], None, None],
+    messages: Generator[Dict, None, None],
     author_names: Optional[str] = None,
     start_date: Optional[datetime] = None,
     end_date: Optional[datetime] = None
-) -> Generator[Dict[str, Optional[str]], None, None]:
+) -> Generator[Dict, None, None]:
     """
     Main filtering function that applies all specified filters efficiently.
     

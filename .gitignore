@@ -34,6 +34,8 @@ MANIFEST
 *.jpeg
 *.csv
 output/
+results/
+.transcription_cache/
 
 # IDE
 .vscode/

@@ -16,7 +16,7 @@ from tqdm import tqdm
 
 logger = logging.getLogger(__name__)
 
-# File size threshold to decide between streaming and full loading (500MB - temporarily increased for testing)
+# File size threshold to decide between streaming and full loading (500MB - for debugging)
 STREAMING_THRESHOLD = 500 * 1024 * 1024
 
 
@@ -58,11 +58,35 @@ def extract_text_from_message(message: Dict) -> str:
         return str(text_content) if text_content else ''
 
 
-def iter_messages_streaming(file_path: Path) -> Generator[Dict[str, Optional[str]], None, None]:
+def extract_media_info(message: Dict) -> Optional[Dict]:
+    """
+    Extract media information from voice and video messages.
+    
+    Args:
+        message: Message dictionary from Telegram export
+        
+    Returns:
+        Dictionary with media info or None if not a media message
+    """
+    media_type = message.get('media_type')
+    
+    if media_type in ('voice_message', 'video_message'):
+        return {
+            'type': media_type,
+            'file_path': message.get('file', ''),
+            'duration_seconds': message.get('duration_seconds', 0),
+            'mime_type': message.get('mime_type', ''),
+            'file_size': message.get('file_size', 0)
+        }
+    
+    return None
+
+
+def iter_messages_streaming(file_path: Path) -> Generator[Dict, None, None]:
     """
     Stream messages from large JSON files using ijson.
     
-    Yields dictionaries with keys: date, from, text
+    Yields dictionaries with keys: date, from, text, media_info
     """
     logger.info(f"Using streaming parser for large file: {file_path}")
     
@@ -96,12 +120,15 @@ def iter_messages_streaming(file_path: Path) -> Generator[Dict[str, Optional[str
                             if current_message.get('type') == 'message':
                                 date_obj = parse_message_date(current_message.get('date', ''))
                                 text = extract_text_from_message(current_message)
+                                media_info = extract_media_info(current_message)
                                 
-                                if date_obj and text.strip():
+                                # Include message if it has text content or is a voice/video message
+                                if date_obj and (text.strip() or media_info):
                                     yield {
                                         'date': date_obj.isoformat(),
                                         'from': current_message.get('from'),
-                                        'text': text
+                                        'text': text,
+                                        'media_info': media_info
                                     }
                                     message_count += 1
                                     pbar.update(1)
@@ -132,11 +159,11 @@ def iter_messages_streaming(file_path: Path) -> Generator[Dict[str, Optional[str
         raise
 
 
-def iter_messages_full_load(file_path: Path) -> Generator[Dict[str, Optional[str]], None, None]:
+def iter_messages_full_load(file_path: Path) -> Generator[Dict, None, None]:
     """
     Load entire JSON file into memory and iterate through messages.
     
-    Yields dictionaries with keys: date, from, text
+    Yields dictionaries with keys: date, from, text, media_info
     """
     logger.info(f"Using full-load parser for file: {file_path}")
     
@@ -157,12 +184,15 @@ def iter_messages_full_load(file_path: Path) -> Generator[Dict[str, Optional[str
                     if message.get('type') == 'message':
                         date_obj = parse_message_date(message.get('date', ''))
                         text = extract_text_from_message(message)
+                        media_info = extract_media_info(message)
                         
-                        if date_obj and text.strip():
+                        # Include message if it has text content or is a voice/video message
+                        if date_obj and (text.strip() or media_info):
                             yield {
                                 'date': date_obj.isoformat(),
                                 'from': message.get('from'),
-                                'text': text
+                                'text': text,
+                                'media_info': media_info
                             }
                             message_count += 1
                     
@@ -178,7 +208,7 @@ def iter_messages_full_load(file_path: Path) -> Generator[Dict[str, Optional[str
         raise
 
 
-def iter_messages(file_path: Path) -> Generator[Dict[str, Optional[str]], None, None]:
+def iter_messages(file_path: Path) -> Generator[Dict, None, None]:
     """
     Parse Telegram JSON export and yield message dictionaries.
     
@@ -188,7 +218,7 @@ def iter_messages(file_path: Path) -> Generator[Dict[str, Optional[str]], None, 
         file_path: Path to the JSON export file
         
     Yields:
-        Dict with keys: date (str), from (str), text (str)
+        Dict with keys: date (str), from (str), text (str), media_info (dict|None)
         
     Raises:
         FileNotFoundError: If the file doesn't exist

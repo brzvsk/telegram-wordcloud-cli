@@ -105,6 +105,83 @@ Examples:
         help='Set logging level (default: INFO)'
     )
     
+    # Media processing options
+    parser.add_argument(
+        '--include-text',
+        action='store_true',
+        help='Include text messages (default: True unless --no-text specified)'
+    )
+    
+    parser.add_argument(
+        '--no-text',
+        action='store_true',
+        help='Exclude text messages'
+    )
+    
+    parser.add_argument(
+        '--include-voice',
+        action='store_true', 
+        help='Include voice messages via transcription (default: True unless --no-voice specified)'
+    )
+    
+    parser.add_argument(
+        '--no-voice',
+        action='store_true',
+        help='Exclude voice messages'
+    )
+    
+    parser.add_argument(
+        '--include-video',
+        action='store_true',
+        help='Include video messages via transcription (default: True unless --no-video specified)'
+    )
+    
+    parser.add_argument(
+        '--no-video',
+        action='store_true',
+        help='Exclude video messages'
+    )
+    
+    parser.add_argument(
+        '--skip-transcription',
+        action='store_true',
+        help='Skip transcription (only process cached transcripts)'
+    )
+    
+    # Transcription options
+    parser.add_argument(
+        '--transcriber',
+        type=str,
+        default='local',
+        choices=['local'],
+        help='Transcription backend to use (default: local)'
+    )
+    
+    parser.add_argument(
+        '--model-name',
+        type=str,
+        default='base',
+        help='Whisper model name (tiny, base, small, medium, large-v3) (default: base)'
+    )
+    
+    parser.add_argument(
+        '--language',
+        type=str,
+        help='Language hint for transcription (e.g., ru, en)'
+    )
+    
+    parser.add_argument(
+        '--cache-dir',
+        type=Path,
+        help='Directory for transcription cache (default: .transcription_cache)'
+    )
+    
+    parser.add_argument(
+        '--no-cache',
+        action='store_true',
+        help='Disable transcription caching'
+    )
+    
     return parser
 
 
@@ -154,10 +231,68 @@ def main() -> int:
             end_date=period_filter[1] if period_filter else None
         )
         
-        # Process text
+        # Determine which message types to include
+        include_text = args.include_text or not args.no_text
+        include_voice = args.include_voice or not args.no_voice
+        include_video = args.include_video or not args.no_video
+        
+        # If no explicit flags, default to all
+        if not any([args.include_text, args.no_text, args.include_voice, args.no_voice, 
+                   args.include_video, args.no_video]):
+            include_text = include_voice = include_video = True
+        
+        logger.info(f"Processing: text={include_text}, voice={include_voice}, video={include_video}")
+        
+        # Set up transcription service if needed
+        transcription_service = None
+        if (include_voice or include_video) and not args.skip_transcription:
+            try:
+                from .transcription import create_transcriber, TranscriptionService, TranscriptionCache
+                
+                # Create transcriber
+                transcriber = create_transcriber(
+                    transcriber_type=args.transcriber,
+                    model_name=args.model_name
+                )
+                
+                # Create cache if not disabled
+                cache = None
+                if not args.no_cache:
+                    cache = TranscriptionCache(args.cache_dir)
+                
+                # Create service
+                transcription_service = TranscriptionService(
+                    transcriber=transcriber,
+                    cache=cache,
+                    use_cache=not args.no_cache
+                )
+                
+                logger.info(f"Transcription service initialized with {args.transcriber} backend")
+                
+            except ImportError as e:
+                logger.error(f"Failed to initialize transcription: {e}")
+                logger.error("Install faster-whisper with: pip install faster-whisper")
+                return 1
+            except Exception as e:
+                logger.error(f"Failed to set up transcription service: {e}")
+                return 1
+        
+        # Process text (including transcriptions)
         logger.info("Processing text and extracting tokens...")
         exclude_words_file = args.exclude_words if args.exclude_words else None
-        tokens = process_text(messages, args.word_types, exclude_words_file)
+        export_base_dir = args.input.parent if args.input.is_file() else args.input
+        
+        tokens = process_text(
+            messages=messages,
+            word_types=args.word_types,
+            exclude_words_file=exclude_words_file,
+            transcription_service=transcription_service,
+            export_base_dir=export_base_dir,
+            language_hint=args.language,
+            include_text=include_text,
+            include_voice=include_voice,
+            include_video=include_video
+        )
         
         # Analyze frequency
         logger.info("Analyzing word frequencies...")
