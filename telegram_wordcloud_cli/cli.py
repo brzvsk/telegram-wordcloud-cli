@@ -48,7 +48,7 @@ Examples:
   %(prog)s -i export.json -a "John Doe" -p 2024 -o john_2024
 
   # Filter by date range with custom word types
-  %(prog)s -i export.json -p "2023-2024" -w "nouns,adjectives" -o recent_words
+  %(prog)s -i export.json -p "2023-2024" -w all -o recent_words
 
   # Use custom exclude words
   %(prog)s -i export.json -e exclude_words.txt -o filtered_words

@@ -39,6 +39,7 @@ results/
 # IDE
 .vscode/
 .idea/
+.ropeproject/
 *.swp
 *.swo
 *~

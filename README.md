@@ -6,7 +6,7 @@ A powerful command-line tool for generating word clouds from Telegram chat expor
 
 - 🚀 **Efficient Processing**: Handles large Telegram export files (multi-GB) with streaming parser
 - 🎯 **Smart Filtering**: Filter by author, time periods, and part-of-speech types
-- 🌍 **Russian Language Support**: Advanced Russian morphological analysis with pymorphy2
+- 🌍 **Russian Language Support**: Advanced Russian morphological analysis with pymorphy3
 - 🎙️ **Voice & Video Analysis**: Transcribe voice messages and video notes using local Whisper models
 - 💾 **Smart Caching**: Cache transcription results to avoid re-processing
 - 📊 **Multiple Outputs**: Generate word clouds, frequency tables, and detailed reports
@@ -25,25 +25,34 @@ A powerful command-line tool for generating word clouds from Telegram chat expor
 
 ```bash
 # Clone the repository
-git clone https://github.com/nberezowsky/telegram-wordcloud-cli.git
+git clone https://github.com/brzvsk/telegram-wordcloud-cli.git
 cd telegram-wordcloud-cli
 
 # Create virtual environment
 python3 -m venv .venv
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 
-# Install dependencies
-pip install -r requirements.txt
-
-# Install the package in development mode
+# Install the package
 pip install -e .
+
+# Optional: install contributor tools
+pip install -e ".[dev]"
+
+# Optional: enable voice/video transcription support
+pip install -e ".[transcription]"
+
+# Optional: run the module directly
+python -m telegram_wordcloud_cli --help
 ```
 
 ### Install as Package
 
 ```bash
 # Install directly from the repository
-pip install git+https://github.com/nberezowsky/telegram-wordcloud-cli.git
+pip install git+https://github.com/brzvsk/telegram-wordcloud-cli.git
+
+# Or include optional transcription support
+pip install "telegram-wordcloud-cli[transcription] @ git+https://github.com/brzvsk/telegram-wordcloud-cli.git"
 ```
 
 ### Voice & Video Transcription Setup
@@ -68,7 +77,7 @@ Download from [https://ffmpeg.org/download.html](https://ffmpeg.org/download.htm
 
 #### 2. Verify Installation
 ```bash
-# Test that whisper and ffmpeg work
+# Test that faster-whisper and ffmpeg work
 python -c "import faster_whisper; print('Whisper OK')"
 ffmpeg -version
 ```
@@ -110,7 +119,7 @@ tg-wordcloud -i result.json -w all -e exclude_words.txt -o comprehensive
 tg-wordcloud -i result.json --language ru -o with_voice
 
 # Only analyze voice and video messages (no text)
-tg-wordcloud -i result.json --include-text=false -o voice_only
+tg-wordcloud -i result.json --no-text -o voice_only
 ```
 
 ## Command Line Options
@@ -118,7 +127,8 @@ tg-wordcloud -i result.json --include-text=false -o voice_only
 ```
 usage: tg-wordcloud [-h] -i INPUT [-o OUTPUT] [-e EXCLUDE_WORDS] [-p PERIOD] 
                     [-a AUTHOR] [-w {nouns,adjectives,verbs,all}] 
-                    [--include-text] [--include-voice] [--include-video]
+                    [--include-text] [--no-text] [--include-voice] [--no-voice]
+                    [--include-video] [--no-video]
                     [--skip-transcription] [--transcriber {local}]
                     [--model-name MODEL_NAME] [--language LANGUAGE]
                     [--cache-dir CACHE_DIR] [--no-cache]
@@ -138,16 +148,19 @@ optional arguments:
   -a, --author AUTHOR   Filter by author name (case-insensitive, comma-separated)
   -w, --word-types {nouns,adjectives,verbs,all}
                         Part-of-speech types to include (default: nouns)
-  --include-text        Include text messages (default: True)
-  --include-voice       Include voice messages via transcription (default: True)
-  --include-video       Include video messages via transcription (default: True)
+  --include-text        Include text messages (enabled by default)
+  --no-text             Exclude text messages
+  --include-voice       Include voice messages via transcription (enabled by default)
+  --no-voice            Exclude voice messages
+  --include-video       Include video messages via transcription (enabled by default)
+  --no-video            Exclude video messages
   --skip-transcription  Skip transcription (only process cached transcripts)
   --transcriber {local} Transcription backend to use (default: local)
   --model-name MODEL_NAME
                         Whisper model name (tiny, base, small, medium, large-v3) (default: base)
   --language LANGUAGE   Language hint for transcription (e.g., ru, en)
   --cache-dir CACHE_DIR Directory for transcription cache (default: .transcription_cache)
-  --no-cache           Disable transcription caching
+  --no-cache            Disable transcription caching
   --log-level {DEBUG,INFO,WARNING,ERROR,CRITICAL}
                         Set logging level (default: INFO)
 ```
@@ -237,7 +250,7 @@ tg-wordcloud -i export.json --model-name tiny -o fast_transcription
 tg-wordcloud -i export.json --model-name large-v3 -o accurate_transcription
 
 # Only analyze voice messages (skip text and video)
-tg-wordcloud -i export.json --include-text=false --include-video=false -o voice_only
+tg-wordcloud -i export.json --no-text --no-video -o voice_only
 
 # Skip transcription, only use cached results
 tg-wordcloud -i export.json --skip-transcription -o cached_only
@@ -392,27 +405,26 @@ This provides detailed logging including:
 
 ## Contributing
 
-We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines and expectations.
 
 ### Development Setup
 
 ```bash
-git clone https://github.com/nberezowsky/telegram-wordcloud-cli.git
+git clone https://github.com/brzvsk/telegram-wordcloud-cli.git
 cd telegram-wordcloud-cli
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-pip install -e .
 
 # Run tests
 pytest
 
 # Type checking
-mypy lib/
+mypy telegram_wordcloud_cli/
 
 # Code formatting
-black lib/ main.py
-isort lib/ main.py
+black telegram_wordcloud_cli/ main.py
+isort telegram_wordcloud_cli/ main.py
 ```
 
 ## License
@@ -435,15 +447,9 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## Acknowledgments
 
-- [pymorphy2](https://github.com/pymorphy2/pymorphy2) for Russian morphological analysis
+- [pymorphy3](https://github.com/no-plagiarism/pymorphy3) for Russian morphological analysis
 - [wordcloud](https://github.com/amueller/word_cloud) for word cloud generation
 - [NLTK](https://www.nltk.org/) for text processing utilities
 - [faster-whisper](https://github.com/SYSTRAN/faster-whisper) for efficient speech transcription
 - [OpenAI Whisper](https://github.com/openai/whisper) for the underlying speech recognition models
 - [Telegram](https://telegram.org/) for providing data export functionality
-
-## Support
-
-- 📖 [Documentation](https://github.com/nberezowsky/telegram-wordcloud-cli/wiki)
-- 🐛 [Issue Tracker](https://github.com/nberezowsky/telegram-wordcloud-cli/issues)
-- 💬 [Discussions](https://github.com/nberezowsky/telegram-wordcloud-cli/discussions)

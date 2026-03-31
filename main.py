@@ -8,7 +8,7 @@ The preferred method is to use the installed 'tg-wordcloud' command.
 
 import sys
 
-from lib.cli import main
+from telegram_wordcloud_cli.cli import main
 
 
 if __name__ == '__main__':

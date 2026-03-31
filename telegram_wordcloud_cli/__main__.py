@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Main entry point for running the lib module as a script.
+Main entry point for running the package as a script.
 """
 
 from .cli import main

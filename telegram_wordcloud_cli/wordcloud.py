@@ -12,7 +12,7 @@ from typing import Dict, Optional
 import matplotlib.pyplot as plt
 from wordcloud import WordCloud
 
-from lib.frequency import save_frequency_table, create_frequency_report
+from .frequency import save_frequency_table, create_frequency_report
 
 logger = logging.getLogger(__name__)
 
